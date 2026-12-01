@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>FSAE 轮胎工程管理系统</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand-wrap">
+          <div class="brand-badge">FSAE</div>
+          <div>
+            <h1 class="brand-title">轮胎工程管理</h1>
+            <p class="brand-sub">单胎档案 · 磨损/硬度 · 赛场离线版</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="btnOpenScan" class="hdr-btn hdr-btn-accent" type="button" title="扫码秒开轮胎档案">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <line x1="7" y1="12" x2="17" y2="12"/>
+            </svg>
+            <span>扫码</span>
+          </button>
+          <button id="btnOpenBackup" class="hdr-btn" type="button" title="备份与 CSV 导出">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>导出</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main View -->
+    <main class="main-container">
+      <!-- KPI Summary Strip -->
+      <section class="kpi-strip" id="kpiStrip">
+        <button class="kpi-card" data-kpi="all" type="button">
+          <span class="kpi-label">总库存</span>
+          <strong class="kpi-val mono" id="kpiTotal">0</strong>
+        </button>
+        <button class="kpi-card kpi-green" data-kpi="race_new" type="button">
+          <span class="kpi-label">赛场新胎</span>
+          <strong class="kpi-val mono" id="kpiRaceNew">0</strong>
+        </button>
+        <button class="kpi-card kpi-blue" data-kpi="test_mid" type="button">
+          <span class="kpi-label">试车中胎</span>
+          <strong class="kpi-val mono" id="kpiTestMid">0</strong>
+        </button>
+        <button class="kpi-card kpi-amber" data-kpi="practice_old" type="button">
+          <span class="kpi-label">练车旧胎</span>
+          <strong class="kpi-val mono" id="kpiPracticeOld">0</strong>
+        </button>
+        <button class="kpi-card kpi-red" data-kpi="damaged" type="button">
+          <span class="kpi-label">损伤观察</span>
+          <strong class="kpi-val mono" id="kpiDamaged">0</strong>
+        </button>
+      </section>
+
+      <!-- Search + Tier Tabs + Secondary Filters & Sort -->
+      <section class="control-panel">
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="searchInput" type="search" placeholder="搜索轮胎编号、生产批次、品牌配方..." autocomplete="off" />
+          </div>
+          <button id="btnNewTireTop" class="btn btn-primary" type="button">+ 新建轮胎</button>
+        </div>
+
+        <!-- One-tap Tier Filter Pills -->
+        <div class="tier-pills" id="tierPills" role="tablist" aria-label="轮胎分级筛选">
+          <button class="pill active" data-tier="all" type="button">全部分级</button>
+          <button class="pill pill-race-new" data-tier="race_new" type="button">赛场新胎</button>
+          <button class="pill pill-test-mid" data-tier="test_mid" type="button">试车中胎</button>
+          <button class="pill pill-practice-old" data-tier="practice_old" type="button">练车旧胎</button>
+        </div>
+
+        <!-- Secondary Filters & Engineering Sort -->
+        <div class="filter-sort-row">
+          <select id="filterType" class="select-sm" aria-label="按干雨胎筛选">
+            <option value="all">全部类型</option>
+            <option value="slick">干胎 Slick</option>
+            <option value="wet">雨胎 Wet</option>
+          </select>
+          <select id="filterHealth" class="select-sm" aria-label="按健康状态筛选">
+            <option value="all">全部状态</option>
+            <option value="normal">正常</option>
+            <option value="damaged">损伤待观察</option>
+            <option value="retired">已报废</option>
+          </select>
+          <select id="filterPosition" class="select-sm" aria-label="按轮位筛选">
+            <option value="all">全部轮位</option>
+            <option value="stock">库房</option>
+            <option value="FL">左前 FL</option>
+            <option value="FR">右前 FR</option>
+            <option value="RL">左后 RL</option>
+            <option value="RR">右后 RR</option>
+          </select>
+          <select id="sortSelect" class="select-sm select-sort" aria-label="排序方式">
+            <option value="updated_desc">排序：最近更新</option>
+            <option value="wear_desc">磨损余量：深 → 浅</option>
+            <option value="wear_asc">磨损余量：浅 → 深</option>
+            <option value="endurance_asc">耐久次数：少 → 多</option>
+            <option value="endurance_desc">耐久次数：多 → 少</option>
+            <option value="heat_asc">热循环：少 → 多</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Result Count Bar -->
+      <div class="list-meta">
+        <span id="listCountText">共 0 条轮胎</span>
+        <button id="btnResetFilters" class="link-btn hidden" type="button">重置筛选</button>
+      </div>
+
+      <!-- Tire Cards Grid -->
+      <section id="tireList" class="tire-grid"></section>
+
+      <!-- Empty State -->
+      <section id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">🏁</div>
+        <h2 id="emptyTitle">还没有登记任何轮胎</h2>
+        <p id="emptyDesc">点击下方按钮新建第一条轮胎档案，记录批次、开胎时间、三点磨损与邵氏硬度。</p>
+        <button id="btnEmptyAdd" class="btn btn-primary" type="button">+ 新建第一条轮胎</button>
+      </section>
+    </main>
+
+    <!-- Mobile FAB -->
+    <button id="fabNewTire" class="fab" type="button" aria-label="新建轮胎">+</button>
+  </div>
+
+  <!-- ==================== MODAL: Tire Detail ==================== -->
+  <div id="modalDetail" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="modalDetail"></div>
+    <div class="modal-sheet modal-sheet-lg">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">单胎工程档案</span>
+          <h2 id="detailCodeTitle" class="modal-title mono">—</h2>
+        </div>
+        <div class="modal-hdr-actions">
+          <button id="btnDetailQR" class="btn btn-outline btn-sm" type="button">二维码贴纸</button>
+          <button id="btnDetailEdit" class="btn btn-outline btn-sm" type="button">编辑</button>
+          <button class="close-btn" data-close="modalDetail" type="button" aria-label="关闭">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: Create / Edit Tire ==================== -->
+  <div id="modalTireForm" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="modalTireForm"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="tireFormTitle" class="modal-title">新建轮胎档案</h2>
+        <button class="close-btn" data-close="modalTireForm" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <form id="tireForm" class="modal-body form-stack">
+        <input type="hidden" id="tfId" />
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tfCode">轮胎编号 <span class="req">*</span></label>
+            <input id="tfCode" type="text" required placeholder="如 S26-01 或 JL-SL-001" class="mono" />
+          </div>
+          <div class="field">
+            <label for="tfType">轮胎类型</label>
+            <select id="tfType">
+              <option value="slick">干胎 Slick</option>
+              <option value="wet">雨胎 Wet</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>人工分级标签（与健康状态独立）</label>
+          <div class="seg-group" id="tfTierGroup">
+            <label class="seg-opt seg-green"><input type="radio" name="tfTier" value="race_new" checked /><span>赛场新胎</span></label>
+            <label class="seg-opt seg-blue"><input type="radio" name="tfTier" value="test_mid" /><span>试车中胎</span></label>
+            <label class="seg-opt seg-amber"><input type="radio" name="tfTier" value="practice_old" /><span>练车旧胎</span></label>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tfBrand">品牌规格与配方</label>
+            <input id="tfBrand" type="text" placeholder="如 Hoosier 16x7.5-10 R20" />
+          </div>
+          <div class="field">
+            <label for="tfBatch">生产批次</label>
+            <input id="tfBatch" type="text" placeholder="如 2026W14 / DOT-4225" class="mono" />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="tfOpenDate">开胎时间</label>
+            <input id="tfOpenDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="tfPosition">当前轮位</label>
+            <select id="tfPosition">
+              <option value="stock">库房</option>
+              <option value="FL">左前 FL</option>
+              <option value="FR">右前 FR</option>
+              <option value="RL">左后 RL</option>
+              <option value="RR">右后 RR</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tfHealth">健康状态</label>
+            <select id="tfHealth">
+              <option value="normal">正常</option>
+              <option value="damaged">损伤待观察</option>
+              <option value="retired">已报废</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-section-title">底盘工程参数（选填，后续可随试车日志自动更新）</div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tfEndurance">累计耐久次数</label>
+            <input id="tfEndurance" type="number" min="0" step="1" value="0" class="mono" />
+          </div>
+          <div class="field">
+            <label for="tfHeat">累计热循环次数</label>
+            <input id="tfHeat" type="number" min="0" step="1" value="0" class="mono" />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="tfColdP">冷胎压 (kPa)</label>
+            <input id="tfColdP" type="number" step="0.5" placeholder="如 80" class="mono" />
+          </div>
+          <div class="field">
+            <label for="tfHotP">热胎压 (kPa)</label>
+            <input id="tfHotP" type="number" step="0.5" placeholder="如 95" class="mono" />
+          </div>
+          <div class="field">
+            <label for="tfHardness">硬度 (Shore A)</label>
+            <input id="tfHardness" type="number" step="0.5" placeholder="如 52" class="mono" />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="tfWearIn">内侧磨损 (mm)</label>
+            <input id="tfWearIn" type="number" step="0.05" min="0" placeholder="如 3.20" class="mono" />
+          </div>
+          <div class="field">
+            <label for="tfWearMid">中间磨损 (mm)</label>
+            <input id="tfWearMid" type="number" step="0.05" min="0" placeholder="如 3.30" class="mono" />
+          </div>
+          <div class="field">
+            <label for="tfWearOut">外侧磨损 (mm)</label>
+            <input id="tfWearOut" type="number" step="0.05" min="0" placeholder="如 3.25" class="mono" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="tfNotes">损伤记录 / 备注</label>
+          <textarea id="tfNotes" rows="2" placeholder="如：开胎前检查无胎侧割伤，胎面良好..."></textarea>
+        </div>
+
+        <div class="field">
+          <label>上传档案照片（支持多图自动压缩）</label>
+          <div class="upload-bar">
+            <select id="tfPhotoTag" class="select-sm">
+              <option value="open">标签：开胎</option>
+              <option value="wear">标签：磨损</option>
+              <option value="damage">标签：损伤</option>
+              <option value="other">标签：其他</option>
+            </select>
+            <label class="btn btn-outline btn-sm upload-trigger">
+              <span>📷 拍照 / 选图</span>
+              <input id="tfPhotoInput" type="file" accept="image/*" multiple hidden />
+            </label>
+          </div>
+          <div id="tfPhotoPreview" class="thumb-grid"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="modalTireForm" type="button">取消</button>
+          <button class="btn btn-primary" type="submit">保存轮胎档案</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: Add Track Session Log ==================== -->
+  <div id="modalLogForm" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="modalLogForm"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">追加上赛道日志</span>
+          <h2 id="logFormTireCode" class="modal-title mono">—</h2>
+        </div>
+        <button class="close-btn" data-close="modalLogForm" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <form id="logForm" class="modal-body form-stack">
+        <input type="hidden" id="lfTireId" />
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="lfDate">试车时间</label>
+            <input id="lfDate" type="datetime-local" required />
+          </div>
+          <div class="field">
+            <label for="lfEvent">项目类型</label>
+            <select id="lfEvent">
+              <option value="endurance">耐久赛</option>
+              <option value="autocross">高速避障</option>
+              <option value="skidpad">八字绕环</option>
+              <option value="accel">直线加速</option>
+              <option value="test" selected>日常试车</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="lfPosition">本次装车轮位</label>
+            <select id="lfPosition">
+              <option value="FL">左前 FL</option>
+              <option value="FR">右前 FR</option>
+              <option value="RL">左后 RL</option>
+              <option value="RR">右后 RR</option>
+              <option value="stock">未装车 / 库房</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="lfDistance">圈数 / 里程</label>
+            <input id="lfDistance" type="text" placeholder="如 22km / 15圈" />
+          </div>
+        </div>
+
+        <div class="check-row">
+          <label class="checkbox-pill">
+            <input id="lfIsEndurance" type="checkbox" />
+            <span>计入耐久次数 (+1)</span>
+          </label>
+          <div class="inline-num">
+            <label for="lfHeatDelta">热循环 +</label>
+            <input id="lfHeatDelta" type="number" min="0" max="10" value="1" class="mono" />
+          </div>
+        </div>
+
+        <div class="form-section-title">本次实测数据（提交后自动同步至主档案）</div>
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="lfColdP">冷胎压 (kPa)</label>
+            <input id="lfColdP" type="number" step="0.5" class="mono" />
+          </div>
+          <div class="field">
+            <label for="lfHotP">热胎压 (kPa)</label>
+            <input id="lfHotP" type="number" step="0.5" class="mono" />
+          </div>
+          <div class="field">
+            <label for="lfHardness">硬度 (Shore A)</label>
+            <input id="lfHardness" type="number" step="0.5" class="mono" />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="lfWearIn">内侧磨损 (mm)</label>
+            <input id="lfWearIn" type="number" step="0.05" min="0" class="mono" />
+          </div>
+          <div class="field">
+            <label for="lfWearMid">中间磨损 (mm)</label>
+            <input id="lfWearMid" type="number" step="0.05" min="0" class="mono" />
+          </div>
+          <div class="field">
+            <label for="lfWearOut">外侧磨损 (mm)</label>
+            <input id="lfWearOut" type="number" step="0.05" min="0" class="mono" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>顺手调整轮胎分级（可选，默认保持当前分级）</label>
+          <div class="seg-group" id="lfTierGroup">
+            <label class="seg-opt seg-green"><input type="radio" name="lfTier" value="race_new" /><span>赛场新胎</span></label>
+            <label class="seg-opt seg-blue"><input type="radio" name="lfTier" value="test_mid" /><span>试车中胎</span></label>
+            <label class="seg-opt seg-amber"><input type="radio" name="lfTier" value="practice_old" /><span>练车旧胎</span></label>
+          </div>
+        </div>
+
+        <div class="check-row">
+          <label class="checkbox-pill checkbox-danger">
+            <input id="lfHasDamage" type="checkbox" />
+            <span>发现新增损伤（自动标为“损伤待观察”）</span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="lfNote">试车感受 / 损伤说明</label>
+          <textarea id="lfNote" rows="2" placeholder="如：胎面起皮/锁死平斑/外倾磨损偏大/抓地力稳定..."></textarea>
+        </div>
+
+        <div class="field">
+          <label>上传本次现场照片</label>
+          <div class="upload-bar">
+            <select id="lfPhotoTag" class="select-sm">
+              <option value="wear">标签：磨损</option>
+              <option value="damage">标签：损伤</option>
+              <option value="open">标签：开胎</option>
+              <option value="other">标签：其他</option>
+            </select>
+            <label class="btn btn-outline btn-sm upload-trigger">
+              <span>📷 拍照 / 选图</span>
+              <input id="lfPhotoInput" type="file" accept="image/*" multiple hidden />
+            </label>
+          </div>
+          <div id="lfPhotoPreview" class="thumb-grid"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="modalLogForm" type="button">取消</button>
+          <button class="btn btn-primary" type="submit">提交日志并同步</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QR Sticker ==================== -->
+  <div id="modalQR" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="modalQR"></div>
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h2 class="modal-title">轮胎二维码贴纸</h2>
+        <button class="close-btn" data-close="modalQR" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body qr-body">
+        <canvas id="qrStickerCanvas" class="qr-canvas"></canvas>
+        <p class="hint-text">可保存为高清 PNG 打印成不干胶贴纸贴在轮辋/胎袋上，手机扫码秒开对应档案。</p>
+        <div class="qr-actions">
+          <button id="btnDownloadQR" class="btn btn-primary" type="button">下载贴纸 PNG</button>
+          <button id="btnPrintQR" class="btn btn-outline" type="button">直接打印</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QR Scanner ==================== -->
+  <div id="modalScan" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="modalScan"></div>
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h2 class="modal-title">扫码查询 / 录入</h2>
+        <button class="close-btn" data-close="modalScan" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="scanner-box">
+          <video id="scanVideo" muted playsinline></video>
+          <canvas id="scanCanvas" hidden></canvas>
+          <div class="scan-frame"></div>
+        </div>
+        <p id="scanStatus" class="hint-text">正在启动摄像头，请对准轮胎二维码贴纸...</p>
+
+        <div class="scan-fallback">
+          <label class="btn btn-outline btn-full upload-trigger">
+            <span>🖼️ 从相册 / 本地图片识别二维码</span>
+            <input id="scanImageInput" type="file" accept="image/*" hidden />
+          </label>
+          <div class="manual-jump">
+            <input id="scanManualInput" type="text" placeholder="或直接输入轮胎编号直达..." class="mono" />
+            <button id="btnScanManualGo" class="btn btn-primary btn-sm" type="button">直达</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: Backup & CSV Export ==================== -->
+  <div id="modalBackup" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="modalBackup"></div>
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h2 class="modal-title">数据备份与 CSV 导出</h2>
+        <button class="close-btn" data-close="modalBackup" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="backup-card">
+          <h3>📊 导出 Excel / CSV 报表</h3>
+          <p class="hint-text">带 UTF-8 BOM 编码，Excel 直接双击打开不乱码，方便写车队底盘总结报告。</p>
+          <div class="btn-row">
+            <button id="btnExportTiresCSV" class="btn btn-outline" type="button">导出轮胎汇总 CSV</button>
+            <button id="btnExportLogsCSV" class="btn btn-outline" type="button">导出试车日志 CSV</button>
+          </div>
+        </div>
+
+        <div class="backup-card">
+          <h3>💾 完整本地备份（含图片与日志）</h3>
+          <p class="hint-text">定期导出 JSON 备份包，防止清理浏览器缓存丢数据，也方便换手机导入。</p>
+          <div class="btn-row">
+            <button id="btnExportJSON" class="btn btn-primary" type="button">导出完整 JSON 备份</button>
+          </div>
+          <div class="import-box">
+            <div class="import-mode-row">
+              <label><input type="radio" name="importMode" value="merge" checked /> 合并导入（保留现有）</label>
+              <label><input type="radio" name="importMode" value="overwrite" /> 覆盖还原（清空重写）</label>
+            </div>
+            <label class="btn btn-outline btn-full upload-trigger">
+              <span>📂 选择 JSON 备份文件导入</span>
+              <input id="importJSONInput" type="file" accept="application/json,.json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Lightbox ==================== -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+    <button id="lightboxClose" class="lightbox-close" type="button" aria-label="关闭">&times;</button>
+    <img id="lightboxImg" src="" alt="轮胎大图" />
+    <div id="lightboxCaption" class="lightbox-caption"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Offline Scripts (classic non-module for file:// compatibility) -->
+  <script src="vendor/qrcode.min.js"></script>
+  <script src="vendor/jsQR.min.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
